@@ -1,0 +1,3 @@
+[submodule "vendor/renjana"]
+	path = vendor/renjana
+	url = https://github.com/josskixg/renjana.git
