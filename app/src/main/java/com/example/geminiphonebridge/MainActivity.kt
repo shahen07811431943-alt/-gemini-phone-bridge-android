@@ -45,6 +45,8 @@ class MainActivity : Activity() {
         content.addView(label("جسر مساعد لتطبيق Gemini الرسمي على هاتفك."))
         content.addView(label("هذا التطبيق لا يستبدل Gemini ولا ينسخ واجهته. افتح Gemini الرسمي ثم امنح الصلاحيات التي تحتاجها."))
         content.addView(actionButton("فتح تطبيق Gemini الرسمي") { openGemini() })
+        content.addView(actionButton("اكتشاف Gemini المثبّت وتجهيز ملفاته للفحص") { prepareGeminiFiles() })
+        content.addView(label("استيراد الملفات هنا مرحلة تحضير فقط؛ تشغيل Gemini داخل الحاوية الافتراضية لم يُربط بعد."))
         content.addView(actionButton(if (ObservationStore.isEnabled(this)) "إيقاف مراقبة محادثة Gemini" else "بدء مراقبة واجهة ومحادثة Gemini") {
             val enabled = !ObservationStore.isEnabled(this)
             ObservationStore.setEnabled(this, enabled)
@@ -118,6 +120,19 @@ class MainActivity : Activity() {
         val capture = if (ScreenCaptureService.isRunning) "يعمل" else "متوقف"
         val access = if (PhoneAccessibilityService.isConnected()) "مفعّلة" else "غير مفعّلة"
         return "التقاط الشاشة: " + capture + "\nإمكانية الوصول: " + access
+    }
+
+    private fun prepareGeminiFiles() {
+        Thread {
+            val result = GeminiApkStager.stageInstalledGemini(this)
+            runOnUiThread {
+                android.app.AlertDialog.Builder(this)
+                    .setTitle(if (result.success) "تم تجهيز ملفات Gemini" else "لم يتم العثور على Gemini")
+                    .setMessage(result.message)
+                    .setPositiveButton("حسناً", null)
+                    .show()
+            }
+        }.start()
     }
 
     private fun openGemini() {
