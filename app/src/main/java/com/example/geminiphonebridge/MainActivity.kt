@@ -45,6 +45,17 @@ class MainActivity : Activity() {
         content.addView(label("جسر مساعد لتطبيق Gemini الرسمي على هاتفك."))
         content.addView(label("هذا التطبيق لا يستبدل Gemini ولا ينسخ واجهته. افتح Gemini الرسمي ثم امنح الصلاحيات التي تحتاجها."))
         content.addView(actionButton("فتح تطبيق Gemini الرسمي") { openGemini() })
+        content.addView(actionButton(if (ObservationStore.isEnabled(this)) "إيقاف مراقبة محادثة Gemini" else "بدء مراقبة واجهة ومحادثة Gemini") {
+            val enabled = !ObservationStore.isEnabled(this)
+            ObservationStore.setEnabled(this, enabled)
+            toast(if (enabled) "بدأ الرصد المحلي للنصوص الظاهرة في Gemini" else "تم إيقاف الرصد")
+            buildScreen()
+        })
+        content.addView(actionButton("عرض سجل ما ظهر من Gemini") { showObservationLog() })
+        content.addView(actionButton("مسح سجل الرصد المحفوظ") {
+            ObservationStore.clear(this)
+            toast("تم مسح سجل الرصد المحلي")
+        })
         content.addView(actionButton("تفعيل خدمة إمكانية الوصول") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         })
@@ -88,6 +99,19 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::status.isInitialized) status.text = currentStatus()
+    }
+
+
+    private fun showObservationLog() {
+        val view = TextView(this).apply {
+            text = ObservationStore.read(this@MainActivity).ifBlank { "لا توجد أحداث محفوظة بعد. شغّل المراقبة وافتح Gemini وتفاعل معه." }
+            textSize = 13f
+            setTextIsSelectable(true)
+            setPadding(20, 16, 20, 16)
+        }
+        val scroll = ScrollView(this).apply { addView(view) }
+        android.app.AlertDialog.Builder(this).setTitle("سجل واجهة Gemini (محلي)")
+            .setView(scroll).setPositiveButton("إغلاق", null).show()
     }
 
     private fun currentStatus(): String {
