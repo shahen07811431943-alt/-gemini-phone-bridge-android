@@ -1,7 +1,7 @@
 name: Android APK
 on:
   push:
-    branches: [main, feature/gemini-observation-container, feature/virtual-container-renjana]
+    branches: [main, feature/gemini-observation-container, feature/virtual-container-renjana, feature/gemini-apk-staging-test]
   workflow_dispatch:
   pull_request:
     branches: [main]
