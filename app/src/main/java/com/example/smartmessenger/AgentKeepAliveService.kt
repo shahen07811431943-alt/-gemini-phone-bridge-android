@@ -27,7 +27,7 @@ class AgentKeepAliveService : Service() {
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!SecurePrefs(this).getBoolean("agent_background", false)) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopForeground(true)
             stopSelf()
             return START_NOT_STICKY
         }
