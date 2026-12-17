@@ -39,4 +39,7 @@ class SecurePrefs(context: Context) {
     fun getString(name: String, fallback: String) = prefs.getString(name, fallback) ?: fallback
     fun putBoolean(name: String, value: Boolean) = prefs.edit().putBoolean(name, value).apply()
     fun getBoolean(name: String, fallback: Boolean = false) = prefs.getBoolean(name, fallback)
+    fun setAgentStatus(value: String) { prefs.edit().putString("agent_status", value).putLong("agent_status_time", System.currentTimeMillis()).apply() }
+    fun agentStatus(): String = prefs.getString("agent_status", "لم يبدأ الوكيل بعد") ?: "لم يبدأ الوكيل بعد"
+    fun agentStatusTime(): Long = prefs.getLong("agent_status_time", 0L)
 }
