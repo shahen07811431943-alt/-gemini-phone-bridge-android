@@ -43,8 +43,8 @@ memory_update: ملاحظة قصيرة فقط إذا كانت حقيقة أو ت
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
             .put("contents", contents)
             .put("generationConfig", JSONObject()
-                .put("temperature", 0.45)
-                .put("maxOutputTokens", 512)
+                .put("temperature", 0.3)
+                .put("maxOutputTokens", 192)
                 .put("responseMimeType", "application/json"))
 
         val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
