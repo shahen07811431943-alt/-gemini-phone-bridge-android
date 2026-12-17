@@ -24,11 +24,16 @@ class MainActivity : Activity() {
         buildScreen()
     }
 
+    override fun onResume() {
+        super.onResume()
+        refreshAgentStatus()
+    }
+
     private fun migrateDeprecatedModelIds() {
         val oldMain = prefs.getString("main_model", "gemini-2.5-flash")
         val oldQuick = prefs.getString("quick_model", "gemini-2.5-flash")
-        if (oldMain == "gemini-2.5-pro" || oldMain == "gemini-2.5-flash") prefs.putString("main_model", "gemini-2.5-flash")
-        if (oldQuick == "gemini-2.5-flash" || oldQuick == "gemini-2.5-flash-lite") prefs.putString("quick_model", "gemini-2.5-flash")
+        if (oldMain == "gemini-2.5-pro") prefs.putString("main_model", "gemini-2.5-flash")
+        if (oldQuick == "gemini-2.5-flash-lite") prefs.putString("quick_model", "gemini-2.5-flash")
     }
 
     private fun buildScreen() {
