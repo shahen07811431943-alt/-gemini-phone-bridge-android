@@ -31,19 +31,19 @@ memory_update: ملاحظة قصيرة فقط إذا كانت حقيقة أو ت
 """.trimIndent()
 
         val contents = JSONArray()
-        history.forEach { line ->
+        history.takeLast(8).forEach { line ->
             val role = if (line.direction == "OUT" || line.direction == "OUT_DISPATCHED") "model" else "user"
             contents.put(
                 JSONObject()
                     .put("role", role)
-                    .put("parts", JSONArray().put(JSONObject().put("text", line.body)))
+                    .put("parts", JSONArray().put(JSONObject().put("text", line.body.takeLast(700))))
             )
         }
         val body = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
             .put("contents", contents)
             .put("generationConfig", JSONObject()
-                .put("temperature", 0.3)
+                .put("thinkingConfig", JSONObject().put("thinkingLevel", "MINIMAL"))
                 .put("maxOutputTokens", 192)
                 .put("responseMimeType", "application/json"))
 
