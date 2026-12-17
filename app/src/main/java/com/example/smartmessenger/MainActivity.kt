@@ -14,6 +14,7 @@ class MainActivity : Activity() {
     private lateinit var mainModel: EditText
     private lateinit var quickModel: EditText
     private lateinit var status: TextView
+    private lateinit var memoryContainer: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,7 +34,8 @@ class MainActivity : Activity() {
     private fun buildScreen() {
         val scroll = ScrollView(this)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(22, 24, 22, 32); setBackgroundColor(0xFFF5F7FA.toInt()) }
-        scroll.addView(root); setContentView(scroll)
+        scroll.addView(root)
+        setContentView(scroll)
         root.addView(label("وكيل المراسلات الذكي", 25, true))
         root.addView(label("يفهم الرسائل، يتذكر سياق كل شخص، ويقترح أو يرسل الردود المسموح بها.", 14))
         root.addView(label("1. إعداد Gemini API", 19, true))
@@ -49,37 +51,40 @@ class MainActivity : Activity() {
             setOnClickListener {
                 saveCurrent(); status.text = "جارٍ اختبار الاتصال..."
                 Thread {
-                    try { val reply = GeminiClient.test(prefs.apiKey(), mainModel.text.toString().trim()); runOnUiThread { status.text = "نجح الاتصال: $reply" } }
+                    try { val reply = GeminiClient.test(prefs.apiKey(), mainModel.text.toString().trim()); runOnUiThread { status.text = "نجح اتصال API: $reply" } }
                     catch (e: Exception) { runOnUiThread { status.text = "فشل الاتصال: " + (e.message ?: "خطأ غير معروف") } }
                 }.start()
             }
         }, params())
+
         root.addView(label("2. صلاحيات الوصول للمراسلات", 19, true))
         root.addView(Button(this).apply { text = "فتح إعداد الوصول إلى الإشعارات"; setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } }, params())
-        root.addView(Button(this).apply {
-            text = "تفعيل قراءة المحادثة المفتوحة"
-            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        }, params())
+        root.addView(Button(this).apply { text = "تفعيل قراءة المحادثة المفتوحة"; setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } }, params())
         root.addView(label("فعّل خدمة «وكيل المراسلات الذكي» من إعدادات إمكانية الوصول. تقرأ الخدمة النص الظاهر فقط داخل المحادثة المفتوحة في WhatsApp وMessenger وInstagram وTelegram عندما تعرضه واجهة التطبيق. تنشئ مسودة ولا ترسل تلقائياً من قراءة الشاشة؛ لا تقرأ المحادثات المغلقة أو قواعد بيانات التطبيقات.", 13))
-        val auto = Switch(this).apply {
+        root.addView(Switch(this).apply {
             text = "تفعيل الرد التلقائي عبر زر رد الإشعار (عند توفره)"
             isChecked = prefs.getBoolean("auto_reply", false)
             setOnCheckedChangeListener { _, checked -> prefs.putBoolean("auto_reply", checked) }
-        }
-        root.addView(auto, params())
-        root.addView(label("3. ذاكرة الأشخاص", 19, true))
-        root.addView(Button(this).apply { text = "تحديث قائمة الذاكرة"; setOnClickListener { showMemory(root) } }, params())
+        }, params())
+
+        root.addView(label("3. ذاكرة الأشخاص والمسودات", 19, true))
+        root.addView(Button(this).apply { text = "تحديث الذاكرة والمسودات"; setOnClickListener { refreshMemory() } }, params())
+        memoryContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(memoryContainer, params())
         root.addView(Button(this).apply {
             text = "مسح جميع المحادثات والذاكرة والمسودات"
             setOnClickListener {
                 android.app.AlertDialog.Builder(this@MainActivity).setTitle("تأكيد مسح الذاكرة")
                     .setMessage("سيتم حذف سجل المحادثات وملفات الأشخاص والمسودات من هذا الهاتف.")
-                    .setNegativeButton("إلغاء", null).setPositiveButton("مسح") { _, _ -> store.clearMemory(); status.text = "تم مسح الذاكرة المحلية." }.show()
+                    .setNegativeButton("إلغاء", null)
+                    .setPositiveButton("مسح") { _, _ -> store.clearMemory(); refreshMemory(); status.text = "تم مسح الذاكرة المحلية." }.show()
             }
         }, params())
-        status = label("الحالة: جاهز للإعداد", 14, true); root.addView(status, params())
-        root.addView(label("مفتاح API مشفر باستخدام Android Keystore. ذاكرة الأشخاص محلية. النصوص التي تجمعها خدمة الوصول تبقى على الجهاز وتُرسل إلى Gemini عند إنشاء الرد.", 12))
-        showMemory(root)
+
+        status = label("الحالة: جاهز للإعداد", 14, true)
+        root.addView(status, params())
+        root.addView(label("مفتاح API يُحفظ مشفراً باستخدام Android Keystore. ذاكرة الأشخاص محلية. النصوص التي تجمعها خدمة الوصول قد تُرسل إلى Gemini عند إنشاء الرد. الإرسال عبر إشعار يعني أن Android قبل تمرير الرد إلى التطبيق الآخر، وليس دليلاً مستقلاً على وصوله للطرف الآخر.", 12))
+        refreshMemory()
     }
 
     private fun saveCurrent() {
@@ -87,10 +92,22 @@ class MainActivity : Activity() {
         prefs.putString("main_model", mainModel.text.toString().trim().ifBlank { "gemini-3.8-flash" })
         prefs.putString("quick_model", quickModel.text.toString().trim().ifBlank { "gemini-3.5-flash-lite" })
     }
-    private fun showMemory(root: LinearLayout) {
-        root.addView(label("الأشخاص الذين لهم ذاكرة محفوظة:", 15, true))
-        store.recentProfiles().forEach { (name, notes) -> root.addView(label("• $name\n$notes", 12)) }
+
+    private fun refreshMemory() {
+        if (!::memoryContainer.isInitialized) return
+        memoryContainer.removeAllViews()
+        val profiles = store.recentProfiles()
+        memoryContainer.addView(label("ملفات الأشخاص المحفوظة (" + profiles.size + "):", 15, true))
+        if (profiles.isEmpty()) memoryContainer.addView(label("لا توجد ذاكرة محفوظة بعد.", 12))
+        profiles.forEach { (name, notes) -> memoryContainer.addView(label("• " + name + "\n" + notes, 12)) }
+        val drafts = store.recentDrafts()
+        memoryContainer.addView(label("المسودات الأخيرة (" + drafts.size + "):", 15, true))
+        if (drafts.isEmpty()) memoryContainer.addView(label("لا توجد مسودات بعد.", 12))
+        drafts.forEachIndexed { index, pair ->
+            memoryContainer.addView(label((index + 1).toString() + ". " + pair.first + "\n" + pair.second, 12))
+        }
     }
+
     private fun label(text: String, size: Int, bold: Boolean = false): TextView = TextView(this).apply {
         this.text = text; textSize = size.toFloat(); setTextColor(0xFF17212B.toInt())
         if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
