@@ -20,10 +20,10 @@ class IncomingNotificationService : NotificationListenerService() {
     }
 
     private fun migrateModelIds() {
-        if (settings.getString("main_model", "gemini-3.8-flash") == "gemini-2.5-pro")
-            settings.putString("main_model", "gemini-3.8-flash")
-        if (settings.getString("quick_model", "gemini-3.5-flash-lite") == "gemini-2.5-flash")
-            settings.putString("quick_model", "gemini-3.5-flash-lite")
+        if (settings.getString("main_model", "gemini-2.5-flash") == "gemini-2.5-pro")
+            settings.putString("main_model", "gemini-2.5-flash")
+        if (settings.getString("quick_model", "gemini-2.5-flash") == "gemini-2.5-flash")
+            settings.putString("quick_model", "gemini-2.5-flash")
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -40,24 +40,26 @@ class IncomingNotificationService : NotificationListenerService() {
         settings.putString("last_notification_time", System.currentTimeMillis().toString())
         val contactKey = sbn.packageName + "::" + sender
         store.addMessage(contactKey, sbn.packageName, message, "IN")
+        settings.setAgentStatus("وصل إشعار من " + sender + "؛ جارٍ تحليل الرسالة")
         if (settings.apiKey().isBlank()) return
         val autoEnabled = settings.getBoolean("auto_reply", false)
         val replyAction = if (autoEnabled) (sbn.notification.actions ?: emptyArray()).firstOrNull { !it.remoteInputs.isNullOrEmpty() } else null
         executor.execute {
             try {
-                val model = if (message.length < 100) settings.getString("quick_model", "gemini-3.5-flash-lite")
-                    else settings.getString("main_model", "gemini-3.8-flash")
+                val model = if (message.length < 100) settings.getString("quick_model", "gemini-2.5-flash")
+                    else settings.getString("main_model", "gemini-2.5-flash")
                 val result = GeminiClient.createReply(settings.apiKey(), model, store.history(contactKey), store.profile(contactKey))
+                settings.setAgentStatus("اكتمل تحليل Gemini؛ جارٍ تجهيز الرد")
                 val reply = result.optString("reply", "").trim()
                 val note = result.optString("memory_update", "").trim()
                 if (note.isNotBlank()) store.updateProfile(contactKey, note)
-                if (reply.isBlank()) return@execute
+                if (reply.isBlank()) { settings.setAgentStatus("انتهى التحليل: لا حاجة إلى رد"); return@execute }
                 if (!autoEnabled || replyAction == null || !result.optBoolean("auto_send", false) || isSensitive(message) || !settings.getBoolean("auto_reply", false)) {
-                    store.saveDraft(contactKey, reply); return@execute
+                    store.saveDraft(contactKey, reply); settings.setAgentStatus("تم إنشاء مسودة تنتظر المراجعة"); return@execute
                 }
-                if (sendInlineReply(replyAction, reply)) store.addMessage(contactKey, sbn.packageName, reply, "OUT")
-                else store.saveDraft(contactKey, reply)
-            } catch (_: Exception) { /* Fail closed: no automatic reply on errors. */ }
+                if (sendInlineReply(replyAction, reply)) { store.addMessage(contactKey, sbn.packageName, reply, "OUT_DISPATCHED"); settings.setAgentStatus("تم تمرير الرد إلى تطبيق المراسلة؛ تحقق من وصوله") }
+                else { store.saveDraft(contactKey, reply); settings.setAgentStatus("تعذر الإرسال؛ حُفظت مسودة") }
+            } catch (e: Exception) { settings.setAgentStatus("فشل تحليل الرسالة: " + (e.message ?: e.javaClass.simpleName)) }
         }
     }
 
