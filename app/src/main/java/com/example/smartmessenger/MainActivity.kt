@@ -87,7 +87,7 @@ class MainActivity : Activity() {
                     if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                         requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4102)
                     }
-                    try { startForegroundService(Intent(this@MainActivity, AgentKeepAliveService::class.java)) }
+                    try { val serviceIntent = Intent(this@MainActivity, AgentKeepAliveService::class.java); if (Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent) else startService(serviceIntent) }
                     catch (e: Exception) { prefs.setAgentStatus("فشل تشغيل الخلفية: " + (e.message ?: "خطأ")) }
                 } else {
                     stopService(Intent(this@MainActivity, AgentKeepAliveService::class.java))
