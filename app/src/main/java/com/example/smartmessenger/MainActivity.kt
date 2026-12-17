@@ -8,11 +8,10 @@ import android.view.ViewGroup
 import android.widget.*
 
 class MainActivity : Activity() {
+    companion object { private const val MODEL_ID = "gemini-2.5-flash" }
     private lateinit var prefs: SecurePrefs
     private lateinit var store: MessageStore
     private lateinit var keyInput: EditText
-    private lateinit var mainModel: EditText
-    private lateinit var quickModel: EditText
     private lateinit var status: TextView
     private lateinit var memoryContainer: LinearLayout
 
@@ -25,10 +24,8 @@ class MainActivity : Activity() {
     }
 
     private fun migrateDeprecatedModelIds() {
-        val oldMain = prefs.getString("main_model", "gemini-3.5-flash-lite")
-        val oldQuick = prefs.getString("quick_model", "gemini-3.5-flash-lite")
-        if (oldMain == "gemini-2.5-pro" || oldMain == "gemini-2.5-flash") prefs.putString("main_model", "gemini-3.5-flash-lite")
-        if (oldQuick == "gemini-2.5-flash" || oldQuick == "gemini-2.5-flash-lite") prefs.putString("quick_model", "gemini-3.5-flash-lite")
+        prefs.putString("main_model", MODEL_ID)
+        prefs.putString("quick_model", MODEL_ID)
     }
 
     private fun buildScreen() {
@@ -41,17 +38,14 @@ class MainActivity : Activity() {
         root.addView(label("1. إعداد Gemini API", 19, true))
         keyInput = EditText(this).apply { hint = "مفتاح Gemini API"; inputType = 129; setText(prefs.apiKey()) }
         root.addView(keyInput, params())
-        mainModel = EditText(this).apply { hint = "النموذج الرئيسي"; setText(prefs.getString("main_model", "gemini-3.5-flash-lite")) }
-        root.addView(mainModel, params())
-        quickModel = EditText(this).apply { hint = "نموذج المهام السريعة"; setText(prefs.getString("quick_model", "gemini-3.5-flash-lite")) }
-        root.addView(quickModel, params())
+        root.addView(label("النموذج الموحد: Gemini 2.5 Flash", 16, true))
         root.addView(Button(this).apply { text = "حفظ الإعدادات"; setOnClickListener { saveCurrent(); status.text = "تم حفظ المفتاح وإعدادات النماذج محلياً." } }, params())
         root.addView(Button(this).apply {
             text = "اختبار اتصال Gemini"
             setOnClickListener {
                 saveCurrent(); status.text = "جارٍ اختبار الاتصال..."
                 Thread {
-                    try { val reply = GeminiClient.test(prefs.apiKey(), quickModel.text.toString().trim()); runOnUiThread { status.text = "نجح اتصال API: $reply" } }
+                    try { val reply = GeminiClient.test(prefs.apiKey(), MODEL_ID); runOnUiThread { status.text = "نجح اتصال API: $reply" } }
                     catch (e: Exception) { runOnUiThread { status.text = "فشل الاتصال: " + (e.message ?: "خطأ غير معروف") } }
                 }.start()
             }
@@ -89,8 +83,8 @@ class MainActivity : Activity() {
 
     private fun saveCurrent() {
         prefs.saveApiKey(keyInput.text.toString().trim())
-        prefs.putString("main_model", mainModel.text.toString().trim().ifBlank { "gemini-3.5-flash-lite" })
-        prefs.putString("quick_model", quickModel.text.toString().trim().ifBlank { "gemini-3.5-flash-lite" })
+        prefs.putString("main_model", MODEL_ID)
+        prefs.putString("quick_model", MODEL_ID)
     }
 
     private fun refreshMemory() {
