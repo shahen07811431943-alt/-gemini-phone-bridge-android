@@ -6,7 +6,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 class IncomingNotificationService : NotificationListenerService() {
@@ -39,9 +38,7 @@ class IncomingNotificationService : NotificationListenerService() {
 
         // Deduplicate identical content, but do not discard an edited notification update.
         val contactKey = sbn.packageName + "::" + sender
-        val eventKey = sha256(sbn.key + "|" + message)
-        if (settings.getString("last_event_$eventKey", "").isNotBlank()) return
-        settings.putString("last_event_$eventKey", System.currentTimeMillis().toString())
+        if (store.hasRecentMessage(contactKey, message, 30_000L)) return
         store.addMessage(contactKey, sbn.packageName, message, "IN")
         if (settings.apiKey().isBlank()) return
 
@@ -123,11 +120,6 @@ class IncomingNotificationService : NotificationListenerService() {
         } catch (_: Exception) {
             false
         }
-    }
-
-    private fun sha256(value: String): String {
-        val bytes = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
-        return bytes.joinToString("") { "%02x".format(it) }
     }
 
     override fun onDestroy() {
