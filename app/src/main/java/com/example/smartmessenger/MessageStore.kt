@@ -34,7 +34,7 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "messenger_memo
     fun updateProfile(sender: String, note: String) {
         if (note.isBlank()) return
         val old = profile(sender)
-        val combined = (old + if (old.isBlank()) "" else "\n" + note).takeLast(2500)
+        val combined = (if (old.isBlank()) note else old + "\n" + note).takeLast(2500)
         writableDatabase.insertWithOnConflict("profiles", null, ContentValues().apply {
             put("sender", sender); put("notes", combined); put("updated_at", System.currentTimeMillis())
         }, SQLiteDatabase.CONFLICT_REPLACE)
@@ -51,5 +51,9 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "messenger_memo
         }
         return rows
     }
-    fun clearMemory() { writableDatabase.delete("messages", null, null); writableDatabase.delete("profiles", null, null); writableDatabase.delete("drafts", null, null) }
+    fun clearMemory() {
+        writableDatabase.delete("messages", null, null)
+        writableDatabase.delete("profiles", null, null)
+        writableDatabase.delete("drafts", null, null)
+    }
 }

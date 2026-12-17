@@ -26,22 +26,25 @@ class IncomingNotificationService : NotificationListenerService() {
         if (lastKey == sbn.key && System.currentTimeMillis() - lastAt < 20000) return
         settings.putString("last_notification_key", sbn.key)
         settings.putString("last_notification_time", System.currentTimeMillis().toString())
-        store.addMessage(sender, sbn.packageName, message, "IN")
+        val contactKey = sbn.packageName + "::" + sender
+        store.addMessage(contactKey, sbn.packageName, message, "IN")
         if (settings.apiKey().isBlank()) return
         val autoEnabled = settings.getBoolean("auto_reply", false)
         val replyAction = if (autoEnabled) (sbn.notification.actions ?: emptyArray()).firstOrNull { !it.remoteInputs.isNullOrEmpty() } else null
         executor.execute {
             try {
-                val result = GeminiClient.createReply(settings.apiKey(), settings.getString("main_model", "gemini-2.5-pro"), store.history(sender), store.profile(sender))
+                val model = if (message.length < 100) settings.getString("quick_model", "gemini-2.5-flash")
+                    else settings.getString("main_model", "gemini-2.5-pro")
+                val result = GeminiClient.createReply(settings.apiKey(), model, store.history(contactKey), store.profile(contactKey))
                 val reply = result.optString("reply", "").trim()
                 val note = result.optString("memory_update", "").trim()
-                if (note.isNotBlank()) store.updateProfile(sender, note)
+                if (note.isNotBlank()) store.updateProfile(contactKey, note)
                 if (reply.isBlank()) return@execute
                 if (!autoEnabled || replyAction == null || !result.optBoolean("auto_send", false) || isSensitive(message) || !settings.getBoolean("auto_reply", false)) {
-                    store.saveDraft(sender, reply); return@execute
+                    store.saveDraft(contactKey, reply); return@execute
                 }
-                if (sendInlineReply(replyAction, reply)) store.addMessage(sender, sbn.packageName, reply, "OUT")
-                else store.saveDraft(sender, reply)
+                if (sendInlineReply(replyAction, reply)) store.addMessage(contactKey, sbn.packageName, reply, "OUT")
+                else store.saveDraft(contactKey, reply)
             } catch (_: Exception) { /* Fail closed: no automatic reply on errors. */ }
         }
     }
