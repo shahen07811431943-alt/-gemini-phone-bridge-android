@@ -17,7 +17,23 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefs = SecurePrefs(this); store = MessageStore(this); buildScreen()
+        prefs = SecurePrefs(this)
+        store = MessageStore(this)
+        migrateDeprecatedModelIds()
+        buildScreen()
+    }
+
+    // Upgrade saved 2.5 model IDs as well as defaults; otherwise existing installs
+    // would keep sending requests to the retired model names.
+    private fun migrateDeprecatedModelIds() {
+        val oldMain = prefs.getString("main_model", "gemini-3.8-flash")
+        val oldQuick = prefs.getString("quick_model", "gemini-3.5-flash-lite")
+        if (oldMain == "gemini-2.5-pro" || oldMain == "gemini-2.5-flash") {
+            prefs.putString("main_model", "gemini-3.8-flash")
+        }
+        if (oldQuick == "gemini-2.5-flash" || oldQuick == "gemini-2.5-flash-lite") {
+            prefs.putString("quick_model", "gemini-3.5-flash-lite")
+        }
     }
 
     private fun buildScreen() {
@@ -29,11 +45,11 @@ class MainActivity : Activity() {
         root.addView(label("1. إعداد Gemini API", 19, true))
         keyInput = EditText(this).apply { hint = "مفتاح Gemini API"; inputType = 129; setText(prefs.apiKey()) }
         root.addView(keyInput, params())
-        mainModel = EditText(this).apply { hint = "النموذج الرئيسي"; setText(prefs.getString("main_model", "gemini-2.5-pro")) }
+        mainModel = EditText(this).apply { hint = "النموذج الرئيسي"; setText(prefs.getString("main_model", "gemini-3.8-flash")) }
         root.addView(mainModel, params())
-        quickModel = EditText(this).apply { hint = "نموذج المهام السريعة"; setText(prefs.getString("quick_model", "gemini-2.5-flash")) }
+        quickModel = EditText(this).apply { hint = "نموذج المهام السريعة"; setText(prefs.getString("quick_model", "gemini-3.5-flash-lite")) }
         root.addView(quickModel, params())
-        root.addView(Button(this).apply { text = "حفظ الإعدادات"; setOnClickListener { saveCurrent(); status.text = "تم حفظ المفتاح محلياً بصورة مشفرة." } }, params())
+        root.addView(Button(this).apply { text = "حفظ الإعدادات"; setOnClickListener { saveCurrent(); status.text = "تم حفظ المفتاح وإعدادات النماذج محلياً." } }, params())
         root.addView(Button(this).apply {
             text = "اختبار اتصال Gemini"
             setOnClickListener {
@@ -70,8 +86,8 @@ class MainActivity : Activity() {
 
     private fun saveCurrent() {
         prefs.saveApiKey(keyInput.text.toString().trim())
-        prefs.putString("main_model", mainModel.text.toString().trim().ifBlank { "gemini-2.5-pro" })
-        prefs.putString("quick_model", quickModel.text.toString().trim().ifBlank { "gemini-2.5-flash" })
+        prefs.putString("main_model", mainModel.text.toString().trim().ifBlank { "gemini-3.8-flash" })
+        prefs.putString("quick_model", quickModel.text.toString().trim().ifBlank { "gemini-3.5-flash-lite" })
     }
     private fun showMemory(root: LinearLayout) {
         root.addView(label("الأشخاص الذين لهم ذاكرة محفوظة:", 15, true))
