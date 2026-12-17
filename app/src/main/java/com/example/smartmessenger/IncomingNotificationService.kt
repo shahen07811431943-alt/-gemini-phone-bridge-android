@@ -21,7 +21,7 @@ class IncomingNotificationService : NotificationListenerService() {
     }
 
     private fun migrateModelIds() {
-        if (settings.getString("main_model", "gemini-3.8-flash") == "gemini-2.5-pro")
+        if (settings.getString("main_model", "gemini-3.5-flash-lite") == "gemini-2.5-pro")
             settings.putString("main_model", "gemini-3.8-flash")
         if (settings.getString("quick_model", "gemini-3.5-flash-lite") == "gemini-2.5-flash")
             settings.putString("quick_model", "gemini-3.5-flash-lite")
