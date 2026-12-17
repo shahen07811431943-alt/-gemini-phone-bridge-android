@@ -32,7 +32,7 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "messenger_memo
         ).use { return it.moveToFirst() }
     }
 
-    fun history(sender: String, limit: Int = 16): List<ChatLine> {
+    fun history(sender: String, limit: Int = 8): List<ChatLine> {
         val rows = mutableListOf<ChatLine>()
         readableDatabase.rawQuery(
             "SELECT sender,body,direction,created_at FROM messages WHERE sender=? ORDER BY created_at DESC LIMIT ?",
@@ -45,7 +45,7 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "messenger_memo
 
     fun profile(sender: String): String {
         readableDatabase.rawQuery("SELECT notes FROM profiles WHERE sender=?", arrayOf(sender)).use {
-            return if (it.moveToFirst()) it.getString(0) else ""
+            return if (it.moveToFirst()) it.getString(0).takeLast(1000) else ""
         }
     }
 
