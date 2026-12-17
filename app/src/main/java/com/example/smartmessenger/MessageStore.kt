@@ -21,6 +21,13 @@ class MessageStore(context: Context) : SQLiteOpenHelper(context, "messenger_memo
             put("direction", direction); put("created_at", System.currentTimeMillis())
         })
     }
+    fun hasRecentMessage(sender: String, body: String, withinMs: Long): Boolean {
+        val since = System.currentTimeMillis() - withinMs
+        readableDatabase.rawQuery(
+            "SELECT 1 FROM messages WHERE sender=? AND body=? AND created_at>=? LIMIT 1",
+            arrayOf(sender, body, since.toString())
+        ).use { return it.moveToFirst() }
+    }
     fun history(sender: String, limit: Int = 16): List<ChatLine> {
         val rows = mutableListOf<ChatLine>()
         readableDatabase.rawQuery("SELECT sender,body,direction,created_at FROM messages WHERE sender=? ORDER BY created_at DESC LIMIT ?", arrayOf(sender, limit.toString())).use { c ->

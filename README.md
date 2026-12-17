@@ -1,32 +1,22 @@
 # وكيل المراسلات الذكي
 
-تطبيق Android أصلي لاستقبال إشعارات المراسلات، فهم سياق المحادثة، حفظ ذاكرة محلية لكل مراسل، واقتراح أو إرسال ردود آمنة عند توفر إجراء الرد السريع.
+Android app with two on-device intake paths:
+1. Notification listener for incoming message previews and supported quick-reply actions.
+2. Accessibility service for text exposed by the currently open conversation UI in supported messaging apps.
 
-## الميزات
-- إدخال مفتاح Gemini API من داخل التطبيق.
-- تشفير المفتاح محلياً باستخدام Android Keystore و AES-GCM.
-- إعداد النموذج الرئيسي ونموذج المهام السريعة.
-- سجل محادثة وملف ذاكرة منفصل لكل مراسل داخل كل تطبيق مراسلة.
-- تحليل الرسائل عبر Gemini وإنشاء ردود بصيغة منظمة.
-- الرد التلقائي مغلق افتراضياً ويحتاج تفعيل المستخدم.
-- لا يرسل تلقائياً عند اكتشاف موضوع حساس أو عندما لا يقرر النموذج أن الرد آمن.
-- مسح ذاكرة الأشخاص وسجل المحادثات من التطبيق.
-- GitHub Actions يبني APK تجريبياً ويرفعه كـ Artifact.
+## Accessibility connector (first phase)
+Supported package IDs: WhatsApp, WhatsApp Business, Facebook Messenger, Instagram, Telegram.
+It reads only visible accessibility-node text from the active app window. It does not access private app databases, hidden chats, closed conversations, encrypted stores, or messages the app does not expose to Android accessibility.
+Because generic UI text does not reliably identify incoming versus outgoing bubbles, screen-observed content is saved as OBSERVED and used to generate a draft. This path never auto-sends. Notification quick-reply remains a separate path and is subject to the messaging app exposing a RemoteInput action.
+Enable both Notification Access and Accessibility service from the app's setup buttons. Android requires the user to grant these permissions manually.
 
-## النماذج الافتراضية
-- النموذج الرئيسي: `gemini-3.8-flash`
-- المهام السريعة: `gemini-3.5-flash-lite`
-- عند تشغيل التطبيق، تُرقّى القيم المحفوظة القديمة `gemini-2.5-pro` و`gemini-2.5-flash` تلقائياً إلى المعرفات الجديدة.
+## Privacy and safety
+- The accessibility service only processes the listed messaging packages.
+- Visible conversation text may be sent to the configured Gemini API when generating a draft.
+- Do not use this on conversations or accounts without appropriate consent.
+- Memory remains in the app's local SQLite database; clear it from the app settings.
+- Automatic replies remain disabled by default; sensitive topics are held as drafts.
 
-## التثبيت والإعداد
-1. افتح التطبيق وأدخل مفتاح Gemini API.
-2. اضغط حفظ الإعدادات ثم اختبار اتصال Gemini.
-3. افتح إعداد الوصول إلى الإشعارات واسمح للتطبيق بقراءتها.
-4. اختبر استقبال الإشعارات والرد التلقائي متوقف.
-5. فعّل الرد التلقائي بعد التأكد من سلوك التطبيق.
-
-## حدود Android
-يعتمد الإرسال على وجود زر رد سريع (RemoteInput) في إشعار تطبيق المراسلة. ليس ممكناً ضمان إرسال الردود من كل تطبيق؛ بعض التطبيقات لا تعرض إجراء رد وبعضها يقيد الرد في الخلفية. لا يتجاوز التطبيق تشفير التطبيقات أو يدخل إلى حساباتها، ولا يقرأ الرسائل التي لا تظهر في الإشعارات.
-
-## البناء
-يُبنى التطبيق عبر GitHub Actions عند كل دفع إلى main أو يدوياً من تبويب Actions. الناتج في app/build/outputs/apk/debug/app-debug.apk.
+## Gemini
+Main model default: `gemini-3.8-flash`
+Quick model default: `gemini-3.5-flash-lite`
