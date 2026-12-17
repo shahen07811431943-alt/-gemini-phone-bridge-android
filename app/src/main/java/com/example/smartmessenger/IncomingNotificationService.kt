@@ -17,14 +17,6 @@ class IncomingNotificationService : NotificationListenerService() {
         super.onCreate()
         settings = SecurePrefs(this)
         store = MessageStore(this)
-        migrateModelIds()
-    }
-
-    private fun migrateModelIds() {
-        if (settings.getString("main_model", "gemini-3.5-flash-lite") == "gemini-2.5-pro")
-            settings.putString("main_model", "gemini-3.8-flash")
-        if (settings.getString("quick_model", "gemini-3.5-flash-lite") == "gemini-2.5-flash")
-            settings.putString("quick_model", "gemini-3.5-flash-lite")
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -46,12 +38,8 @@ class IncomingNotificationService : NotificationListenerService() {
         val replyAction = if (autoEnabledAtArrival) findReplyAction(notification.actions) else null
         executor.execute {
             try {
-                val model = if (message.length < 100)
-                    settings.getString("quick_model", "gemini-3.5-flash-lite")
-                else settings.getString("main_model", "gemini-3.8-flash")
-
                 val result = GeminiClient.createReply(
-                    settings.apiKey(), model, store.history(contactKey), store.profile(contactKey)
+                    settings.apiKey(), "gemini-2.5-flash", store.history(contactKey), store.profile(contactKey)
                 )
                 val reply = result.optString("reply", "").trim()
                 val note = result.optString("memory_update", "").trim()
