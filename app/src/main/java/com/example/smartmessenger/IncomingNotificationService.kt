@@ -26,6 +26,16 @@ class IncomingNotificationService : NotificationListenerService() {
             settings.putString("quick_model", "gemini-2.5-flash")
     }
 
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        settings.setAgentStatus("اتصلت خدمة مراقبة الإشعارات بنجاح")
+    }
+
+    override fun onListenerDisconnected() {
+        settings.setAgentStatus("انقطع اتصال خدمة الإشعارات؛ أعد تفعيل صلاحيتها من إعدادات Android")
+        super.onListenerDisconnected()
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (sbn.packageName == packageName || sbn.isOngoing) return
         val extras = sbn.notification.extras ?: return
@@ -67,6 +77,11 @@ class IncomingNotificationService : NotificationListenerService() {
         val s = text.lowercase()
         return listOf("password", "رمز", "كود", "otp", "verification", "تحويل", "حوالة", "دفع", "فلوس", "مال", "bank", "بنك", "شراء", "عقد", "موافقة", "مريض", "دواء", "طبي", "قانون", "اتفاق")
             .any { s.contains(it) }
+    }
+
+    override fun onDestroy() {
+        executor.shutdownNow()
+        super.onDestroy()
     }
 
     private fun sendInlineReply(action: Notification.Action, reply: String): Boolean {
