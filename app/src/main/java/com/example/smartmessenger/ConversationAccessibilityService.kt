@@ -65,14 +65,15 @@ class ConversationAccessibilityService : AccessibilityService() {
                 try {
                     if (store.hasRecentMessage(contactKey, text, 24 * 60 * 60 * 1000L)) return@forEach
                     store.addMessage(contactKey, pkg, text, "OBSERVED")
-                    val model = prefs.getString("quick_model", "gemini-3.5-flash-lite")
+                    val model = prefs.getString("quick_model", "gemini-2.5-flash")
+                    prefs.setAgentStatus("قراءة نص ظاهر في محادثة مفتوحة؛ جارٍ التحليل")
                     val result = GeminiClient.createReply(prefs.apiKey(), model, store.history(contactKey), store.profile(contactKey))
                     val note = result.optString("memory_update", "").trim()
                     if (note.isNotBlank()) store.updateProfile(contactKey, note)
                     val reply = result.optString("reply", "").trim()
-                    if (reply.isNotBlank()) store.saveDraft(contactKey, reply)
-                } catch (_: Exception) {
-                    // Notification listener remains available; do not crash the accessibility service.
+                    if (reply.isNotBlank()) { store.saveDraft(contactKey, reply); prefs.setAgentStatus("تم إنشاء مسودة من المحادثة المفتوحة") }
+                } catch (e: Exception) {
+                    prefs.setAgentStatus("فشل تحليل النص الظاهر: " + (e.message ?: e.javaClass.simpleName))
                 }
             }
         }
