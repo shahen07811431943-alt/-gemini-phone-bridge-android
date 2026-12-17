@@ -1,6 +1,7 @@
 package com.example.smartmessenger
 
 import android.app.Activity
+import android.os.Build
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -77,11 +78,32 @@ class MainActivity : Activity() {
                     .setNegativeButton("إلغاء", null).setPositiveButton("مسح") { _, _ -> store.clearMemory(); status.text = "تم مسح الذاكرة المحلية." }.show()
             }
         }, params())
+        root.addView(Switch(this).apply {
+            text = "تشغيل الوكيل في الخلفية مع إشعار دائم"
+            isChecked = prefs.getBoolean("agent_background", false)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.putBoolean("agent_background", checked)
+                if (checked) {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4102)
+                    }
+                    try { startForegroundService(Intent(this@MainActivity, AgentKeepAliveService::class.java)) }
+                    catch (e: Exception) { prefs.setAgentStatus("فشل تشغيل الخلفية: " + (e.message ?: "خطأ")) }
+                } else {
+                    stopService(Intent(this@MainActivity, AgentKeepAliveService::class.java))
+                    prefs.setAgentStatus("الوكيل متوقف يدوياً")
+                }
+                refreshAgentStatus()
+            }
+        }, params())
+        root.addView(Button(this).apply { text = "تحديث حالة الوكيل"; setOnClickListener { refreshAgentStatus() } }, params())
         status = label("الحالة: جاهز للإعداد", 14, true); root.addView(status, params())
         root.addView(label("مفتاح API مشفر باستخدام Android Keystore. ذاكرة الأشخاص محلية. النصوص التي تجمعها خدمة الوصول تبقى على الجهاز وتُرسل إلى Gemini عند إنشاء الرد.", 12))
         showMemory(root)
+        refreshAgentStatus()
     }
 
+    private fun refreshAgentStatus() { if (::status.isInitialized) status.text = "آخر حالة: " + prefs.agentStatus() }
     private fun saveCurrent() {
         prefs.saveApiKey(keyInput.text.toString().trim())
         prefs.putString("main_model", mainModel.text.toString().trim().ifBlank { "gemini-2.5-flash" })
